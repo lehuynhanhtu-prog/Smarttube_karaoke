@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12121A">
+<title>Karaoke TV – Chọn bài</title>
+<style>
+  :root { --bg:#12121A; --panel:#1C1C28; --card:#262636; --accent:#FF4F7B; --accent2:#FFC24F; --text:#F2F2F7; --text2:#A8A8BC; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding-bottom:84px; }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:12px 12px 8px; }
+  h1 { margin:0 0 10px; font-size:20px; color:var(--accent); }
+  .row { display:flex; gap:8px; }
+  input[type=search] { flex:1; min-width:0; padding:12px 14px; border-radius:12px; border:2px solid transparent; background:var(--card); color:var(--text); font-size:16px; outline:none; }
+  input[type=search]:focus { border-color:var(--accent2); }
+  button { border:0; border-radius:12px; padding:10px 14px; font-size:15px; font-weight:600; color:#fff; background:var(--accent); cursor:pointer; }
+  button.ghost { background:var(--card); color:var(--text); }
+  button:active { transform:scale(.97); }
+  label.opt { display:flex; align-items:center; gap:6px; margin-top:8px; color:var(--text2); font-size:14px; }
+  .tabs { display:flex; gap:6px; margin-top:10px; overflow-x:auto; }
+  .tabs button { background:var(--card); color:var(--text2); font-weight:500; white-space:nowrap; padding:8px 12px; }
+  .tabs button.on { background:var(--panel); color:var(--text); box-shadow:inset 0 -3px 0 var(--accent); }
+  main { padding:4px 12px; }
+  .song { display:flex; gap:10px; align-items:center; background:var(--card); border-radius:12px; padding:8px; margin:8px 0; }
+  .thumb { position:relative; width:112px; height:63px; flex:none; border-radius:8px; overflow:hidden; background:#000; }
+  .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+  .dur { position:absolute; right:3px; bottom:3px; background:#000c; font-size:11px; padding:0 4px; border-radius:4px; }
+  .info { flex:1; min-width:0; }
+  .title { font-size:14px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .ch { color:var(--text2); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .acts { display:flex; flex-direction:column; gap:6px; flex:none; }
+  .acts button { padding:8px 10px; font-size:13px; }
+  .star { background:var(--card); color:var(--text2); border:1px solid #3a3a52; }
+  .star.on { color:var(--accent2); border-color:var(--accent2); }
+  .empty { color:var(--text2); text-align:center; padding:40px 10px; }
+  .more { width:100%; margin:8px 0 16px; }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:var(--panel); padding:10px 12px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:8px; align-items:center; box-shadow:0 -4px 16px #0008; }
+  .bar .info2 { flex:1; color:var(--text2); font-size:13px; }
+  #toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#000d; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90%; text-align:center; z-index:10; }
+  #toast.show { opacity:1; }
+  .spinner { text-align:center; padding:24px; color:var(--text2); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎤 Karaoke TV</h1>
+  <form class="row" id="f">
+    <input type="search" id="q" placeholder="Tên bài hát, ca sĩ hoặc link YouTube" autocomplete="off" enterkeyhint="search">
+    <button type="submit">Tìm</button>
+  </form>
+  <label class="opt"><input type="checkbox" id="suffix" checked> Tự thêm chữ “karaoke” khi tìm</label>
+  <div class="tabs">
+    <button data-tab="search" class="on">🔍 Kết quả</button>
+    <button data-tab="fav">★ Yêu thích</button>
+    <button data-tab="pending">📋 Chờ trên TV</button>
+    <button data-tab="history">🕘 Đã hát</button>
+  </div>
+</header>
+<main id="list"><div class="empty">Tìm bài rồi bấm <b>Hát</b> để thêm vào hàng chờ của SmartTube.</div></main>
+<div class="bar">
+  <div class="info2" id="status">Đang kết nối TV…</div>
+  <button class="ghost" id="singPending">▶ Hát DS chờ</button>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let tab = 'search', results = [], next = null, state = { favorites:[], pending:[], history:[] }, busy = false;
+
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
+async function api(path, body){
+  const opt = body ? { method:'POST', headers:{'Content-Type':'application/json; charset=utf-8'}, body:JSON.stringify(body) } : {};
+  const r = await fetch(path, opt);
+  return r.json();
+}
+function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function isFav(id){ return state.favorites.some(s => s.id === id); }
+
+function render(){
+  const el = $('#list');
+  let list = tab==='search' ? results : tab==='fav' ? state.favorites : tab==='pending' ? state.pending : state.history;
+  if (busy && tab==='search' && !results.length){ el.innerHTML='<div class="spinner">Đang tìm…</div>'; return; }
+  if (!list.length){
+    const msg = { search:'Tìm bài rồi bấm <b>Hát</b> để thêm vào hàng chờ của SmartTube.', fav:'Chưa có bài yêu thích. Bấm ☆ ở một bài để thêm.', pending:'Danh sách chờ trên TV đang trống.', history:'Chưa hát bài nào.' }[tab];
+    el.innerHTML = '<div class="empty">'+msg+'</div>'; return;
+  }
+  el.innerHTML = list.map((s,i) => `
+    <div class="song">
+      <div class="thumb"><img loading="lazy" src="${esc(s.thumb || 'https://i.ytimg.com/vi/'+s.id+'/mqdefault.jpg')}" alt="">${s.durationText?`<span class="dur">${esc(s.durationText)}</span>`:''}</div>
+      <div class="info"><div class="title">${esc(s.title)}</div><div class="ch">${esc(s.channel)}</div></div>
+      <div class="acts">
+        <button data-act="sing" data-i="${i}">Hát</button>
+        ${tab==='pending'
+          ? `<button class="star" data-act="remove" data-i="${i}">Xóa</button>`
+          : `<button class="star ${isFav(s.id)?'on':''}" data-act="fav" data-i="${i}">${isFav(s.id)?'★':'☆'}</button>`}
+      </div>
+    </div>`).join('') + (tab==='search' && next ? '<button class="ghost more" id="more">Tải thêm</button>' : '');
+  el._list = list;
+}
+
+async function refreshState(){
+  try {
+    const s = await api('/api/state');
+    if (!s.ok) return;
+    state = s;
+    $('#status').textContent = `Đã kết nối TV • Chờ trên TV: ${s.pending.length} bài` + (s.sending ? ` • Đang gửi ${s.sending}` : '');
+    if (tab !== 'search') render();
+  } catch(e){ $('#status').textContent = 'Mất kết nối với TV'; }
+}
+
+async function search(q){
+  const id = (q.match(/(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/)||[])[1];
+  if (id){
+    const r = await api('/api/link', { url:q });
+    toast(r.message); $('#q').value=''; return;
+  }
+  busy = true; results=[]; next=null; setTab('search');
+  try {
+    const r = await api('/api/search?q='+encodeURIComponent(q)+'&suffix='+($('#suffix').checked?1:0));
+    if (!r.ok){ toast(r.message); }
+    results = r.items || []; next = r.next || null;
+  } catch(e){ toast('Không kết nối được TV'); }
+  busy = false; render();
+}
+
+async function more(){
+  if (!next) return;
+  const b = $('#more'); if (b){ b.disabled = true; b.textContent='Đang tải…'; }
+  try {
+    const r = await api('/api/more?token='+encodeURIComponent(next));
+    const have = new Set(results.map(s=>s.id));
+    results = results.concat((r.items||[]).filter(s=>!have.has(s.id)));
+    next = r.next || null;
+  } catch(e){ next = null; }
+  render();
+}
+
+function setTab(t){
+  tab = t;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab===t));
+  render();
+}
+
+$('#f').addEventListener('submit', e => { e.preventDefault(); const q=$('#q').value.trim(); if(q){ $('#q').blur(); search(q); } });
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { setTab(b.dataset.tab); refreshState(); }));
+$('#list').addEventListener('click', async e => {
+  if (e.target.id === 'more') return more();
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const s = $('#list')._list[+b.dataset.i]; if (!s) return;
+  b.disabled = true;
+  try {
+    if (b.dataset.act==='sing'){
+      if (tab==='pending') await api('/api/pending/remove', s);
+      const r = await api('/api/sing', s); toast(r.message);
+    } else if (b.dataset.act==='fav'){
+      const r = await api('/api/fav', s); toast(r.message);
+    } else if (b.dataset.act==='remove'){
+      const r = await api('/api/pending/remove', s); toast(r.message);
+    }
+  } catch(err){ toast('Không kết nối được TV'); }
+  b.disabled = false;
+  await refreshState(); render();
+});
+$('#singPending').addEventListener('click', async () => {
+  try { const r = await api('/api/pending/sing', {}); toast(r.message); } catch(e){ toast('Không kết nối được TV'); }
+  refreshState();
+});
+
+api('/api/state').then(s => { if (s.ok) $('#suffix').checked = s.suffix; }).catch(()=>{});
+refreshState();
+setInterval(refreshState, 5000);
+</script>
+</body>
+</html>

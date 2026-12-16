@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="horizontal"
+    android:paddingStart="24dp"
+    android:paddingTop="20dp"
+    android:paddingEnd="24dp"
+    android:paddingBottom="16dp">
+
+    <!-- Cột trái -->
+    <ScrollView
+        android:layout_width="250dp"
+        android:layout_height="match_parent"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🎤 Karaoke TV"
+                android:textColor="@color/accent"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvSmartTube"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/text2"
+                android:textSize="13sp" />
+
+            <Button android:id="@+id/btnTabSearch" style="@style/SideButton" android:layout_marginTop="14dp" android:text="🔍  Tìm bài" />
+            <Button android:id="@+id/btnTabFav" style="@style/SideButton" android:text="★  Yêu thích" />
+            <Button android:id="@+id/btnTabPending" style="@style/SideButton" android:text="📋  Danh sách chờ" />
+            <Button android:id="@+id/btnTabHistory" style="@style/SideButton" android:text="🕘  Đã hát" />
+
+            <Button
+                android:id="@+id/btnSingAll"
+                style="@style/SideButton"
+                android:layout_marginTop="14dp"
+                android:text="▶  Hát danh sách chờ"
+                android:textColor="@color/accent2"
+                android:textStyle="bold" />
+
+            <Button android:id="@+id/btnOpenSmartTube" style="@style/SideButton" android:text="📺  Mở SmartTube" />
+
+            <TextView
+                android:id="@+id/tvOverlayWarn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="⚠ Chưa có quyền &quot;Hiển thị trên ứng dụng khác&quot;: điện thoại sẽ không thêm bài được khi SmartTube đang phát."
+                android:textColor="@color/warn"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnPermission"
+                style="@style/SideButton"
+                android:text="🔓  Cấp quyền"
+                android:visibility="gone" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Quét mã để chọn bài bằng điện thoại (cùng wifi):"
+                android:textColor="@color/text2"
+                android:textSize="13sp" />
+
+            <ImageView
+                android:id="@+id/ivQr"
+                android:layout_width="150dp"
+                android:layout_height="150dp"
+                android:layout_marginTop="8dp"
+                android:background="#FFFFFF"
+                android:padding="4dp" />
+
+            <TextView
+                android:id="@+id/tvUrl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="@color/text"
+                android:textIsSelectable="false"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Cột phải -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="24dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/searchRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/etSearch"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:background="@drawable/input_bg"
+                android:hint="Nhập tên bài hát hoặc ca sĩ…"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:maxLines="1"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:textColor="@color/text"
+                android:textColorHint="@color/text2"
+                android:textSize="18sp" />
+
+            <CheckBox
+                android:id="@+id/cbSuffix"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:buttonTint="@color/accent"
+                android:text="Thêm chữ &quot;karaoke&quot;"
+                android:textColor="@color/text"
+                android:textSize="15sp" />
+
+            <Button
+                android:id="@+id/btnSearch"
+                style="@style/SideButton"
+                android:layout_width="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_marginTop="0dp"
+                android:text="Tìm" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:textColor="@color/text"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/text2"
+            android:textSize="13sp" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="10dp"
+            android:layout_weight="1">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvSongs"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingBottom="24dp" />
+
+            <TextView
+                android:id="@+id/tvEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:textColor="@color/text2"
+                android:textSize="18sp" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

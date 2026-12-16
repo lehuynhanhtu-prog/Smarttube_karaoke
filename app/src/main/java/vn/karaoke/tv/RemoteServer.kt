@@ -1,0 +1,137 @@
+package vn.karaoke.tv
+
+import android.content.Context
+import android.util.Log
+import fi.iki.elonen.NanoHTTPD
+import org.json.JSONObject
+
+/**
+ * Máy chủ web nhỏ chạy trên TV. Điện thoại cùng wifi quét mã QR để mở trang chọn bài.
+ *
+ * API:
+ *  GET  /                       trang điều khiển
+ *  GET  /api/search?q=&suffix=1 tìm bài
+ *  GET  /api/more?token=        tải thêm kết quả
+ *  GET  /api/state              yêu thích, danh sách chờ, đã hát
+ *  POST /api/sing     {song}    gửi ngay sang SmartTube (vào hàng chờ phát)
+ *  POST /api/pending  {song}    thêm vào danh sách chờ trên TV
+ *  POST /api/fav      {song}    bật/tắt yêu thích
+ *  POST /api/link     {url}     gửi một link YouTube bất kỳ
+ */
+class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
+
+    private val page: String by lazy {
+        context.assets.open("remote.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+    }
+
+    override fun serve(session: IHTTPSession): Response = try {
+        route(session)
+    } catch (e: Exception) {
+        Log.w("KaraokeServer", "error", e)
+        json(JSONObject().put("ok", false).put("message", friendlyError(e)), Response.Status.OK)
+    }
+
+    private fun route(s: IHTTPSession): Response {
+        val path = s.uri.trimEnd('/').ifEmpty { "/" }
+        return when {
+            path == "/" || path == "/index.html" ->
+                newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", page)
+
+            path == "/api/search" -> {
+                val q = s.parms["q"].orEmpty()
+                if (q.isBlank()) return ok("message", "Nhập tên bài")
+                val suffix = s.parms["suffix"]?.let { it == "1" } ?: Store.addKaraokeSuffix
+                result(SearchRepo.search(q, suffix))
+            }
+
+            path == "/api/more" -> result(SearchRepo.more(s.parms["token"].orEmpty()))
+
+            path == "/api/state" -> json(
+                JSONObject()
+                    .put("ok", true)
+                    .put("favorites", Song.listToJson(Store.favorites()))
+                    .put("pending", Song.listToJson(Store.pending()))
+                    .put("history", Song.listToJson(Store.history().take(100)))
+                    .put("sending", Dispatcher.pendingCount())
+                    .put("suffix", Store.addKaraokeSuffix)
+            )
+
+            path == "/api/sing" -> {
+                val song = bodySong(s) ?: return bad()
+                Dispatcher.enqueue(song)
+                ok("message", "Đã gửi: ${song.title}")
+            }
+
+            path == "/api/pending" -> {
+                val song = bodySong(s) ?: return bad()
+                val added = Store.addPending(song)
+                ok("message", if (added) "Đã thêm vào danh sách chờ" else "Bài đã có trong danh sách chờ")
+            }
+
+            path == "/api/pending/remove" -> {
+                val song = bodySong(s) ?: return bad()
+                Store.removePending(song.id)
+                ok("message", "Đã xóa khỏi danh sách chờ")
+            }
+
+            path == "/api/pending/sing" -> {
+                val all = Store.takeAllPending()
+                Dispatcher.enqueue(all)
+                ok("message", "Đã gửi ${all.size} bài sang SmartTube")
+            }
+
+            path == "/api/fav" -> {
+                val song = bodySong(s) ?: return bad()
+                val fav = Store.toggleFavorite(song)
+                json(JSONObject().put("ok", true).put("favorite", fav)
+                    .put("message", if (fav) "Đã thêm vào yêu thích" else "Đã bỏ yêu thích"))
+            }
+
+            path == "/api/link" -> {
+                val body = readBody(s)
+                val id = Song.extractId(body.optString("url")) ?: return ok("message", "Link YouTube không hợp lệ")
+                val song = Song(id = id, title = body.optString("title").ifBlank { "Video $id" },
+                    thumb = "https://i.ytimg.com/vi/$id/mqdefault.jpg")
+                Dispatcher.enqueue(song)
+                ok("message", "Đã gửi link sang SmartTube")
+            }
+
+            else -> newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Not found")
+        }
+    }
+
+    private fun result(r: SearchRepo.Result): Response = json(
+        JSONObject()
+            .put("ok", true)
+            .put("items", Song.listToJson(r.songs))
+            .put("next", r.nextToken ?: JSONObject.NULL)
+    )
+
+    private fun readBody(s: IHTTPSession): JSONObject {
+        val files = HashMap<String, String>()
+        s.parseBody(files)
+        val raw = files["postData"] ?: return JSONObject()
+        return try { JSONObject(raw) } catch (e: Exception) { JSONObject() }
+    }
+
+    private fun bodySong(s: IHTTPSession): Song? = Song.fromJson(readBody(s))
+
+    private fun ok(key: String, value: Any) = json(JSONObject().put("ok", true).put(key, value))
+
+    private fun bad() = json(JSONObject().put("ok", false).put("message", "Dữ liệu bài hát không hợp lệ"))
+
+    private fun json(o: JSONObject, status: Response.Status = Response.Status.OK): Response =
+        newFixedLengthResponse(status, "application/json; charset=utf-8", o.toString()).apply {
+            addHeader("Cache-Control", "no-store")
+        }
+
+    companion object {
+        fun friendlyError(e: Exception): String = when (e) {
+            is java.net.UnknownHostException -> "TV chưa có mạng internet"
+            is java.net.SocketTimeoutException -> "Mạng chậm, thử lại"
+            is org.schabi.newpipe.extractor.exceptions.ReCaptchaException ->
+                "YouTube tạm chặn tìm kiếm, đợi vài phút rồi thử lại"
+            else -> "Lỗi: ${e.message ?: e.javaClass.simpleName}"
+        }
+    }
+}
