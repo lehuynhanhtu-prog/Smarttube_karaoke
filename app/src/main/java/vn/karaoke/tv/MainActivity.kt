@@ -107,6 +107,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnSingAll.setOnClickListener { singAll() }
+        findViewById<Button>(R.id.btnLibrary).setOnClickListener { showCategories() }
         findViewById<Button>(R.id.btnOpenSmartTube).setOnClickListener {
             SmartTube.openApp(this)?.let { toast(it) }
         }
@@ -217,6 +218,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---------------- Tìm kiếm ----------------
+
+    /** Thư viện: chọn thể loại rồi chọn bài, bài được tìm trên YouTube để chọn bản karaoke. */
+    private fun showCategories() {
+        val cats = try { Catalog.categories(this) } catch (e: Exception) { toast("Không đọc được thư viện"); return }
+        AlertDialog.Builder(this)
+            .setTitle("📚 Thư viện – chọn thể loại")
+            .setItems(cats.map { "${it.name} (${it.songs.size})" }.toTypedArray()) { _, i -> showCatalogSongs(cats[i]) }
+            .show()
+    }
+
+    private fun showCatalogSongs(cat: Catalog.Category) {
+        AlertDialog.Builder(this)
+            .setTitle(cat.name)
+            .setItems(cat.songs.map { it.label }.toTypedArray()) { _, i ->
+                etSearch.setText(cat.songs[i].query)
+                doSearch()
+            }
+            .setNegativeButton("‹ Thể loại") { _, _ -> showCategories() }
+            .show()
+    }
 
     private fun doSearch() {
         val q = etSearch.text.toString().trim()

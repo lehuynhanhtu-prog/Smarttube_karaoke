@@ -39,6 +39,14 @@
   .bar .info2 { flex:1; color:var(--text2); font-size:13px; }
   #toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#000d; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90%; text-align:center; z-index:10; }
   #toast.show { opacity:1; }
+  .chips { display:flex; gap:6px; overflow-x:auto; padding:6px 0 4px; }
+  .chips button { background:var(--card); color:var(--text2); font-weight:500; white-space:nowrap; padding:7px 12px; font-size:14px; }
+  .chips button.on { background:var(--accent); color:#fff; }
+  .lib input { width:100%; padding:10px 12px; border-radius:12px; border:0; background:var(--card); color:var(--text); font-size:15px; margin:4px 0 6px; outline:none; }
+  .entry { display:flex; gap:8px; align-items:center; background:var(--card); border-radius:12px; padding:8px 10px; margin:6px 0; }
+  .entry .info { flex:1; min-width:0; }
+  .entry .title { font-size:15px; -webkit-line-clamp:1; }
+  .entry button { padding:8px 10px; font-size:13px; }
   .spinner { text-align:center; padding:24px; color:var(--text2); }
 </style>
 </head>
@@ -51,6 +59,7 @@
   </form>
   <label class="opt"><input type="checkbox" id="suffix" checked> Tự thêm chữ “karaoke” khi tìm</label>
   <div class="tabs">
+    <button data-tab="lib">📚 Thư viện</button>
     <button data-tab="search" class="on">🔍 Kết quả</button>
     <button data-tab="fav">★ Yêu thích</button>
     <button data-tab="pending">📋 Chờ trên TV</button>
@@ -77,7 +86,26 @@ async function api(path, body){
 function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function isFav(id){ return state.favorites.some(s => s.id === id); }
 
+let catalog = null, cat = 0, libFilter = '';
+async function loadCatalog(){
+  if (catalog) return;
+  try { catalog = (await api('/api/catalog')).categories || []; } catch(e){ catalog = []; toast('Không tải được thư viện'); }
+}
+function renderLib(){
+  const el = $('#list');
+  if (!catalog){ el.innerHTML='<div class="spinner">Đang tải thư viện…</div>'; return; }
+  const f = libFilter.toLowerCase();
+  const chips = catalog.map((c,i)=>`<button data-cat="${i}" class="${i===cat?'on':''}">${esc(c.name)}</button>`).join('');
+  const songs = (catalog[cat]||{songs:[]}).songs.map((x,i)=>({x,i})).filter(o => !f || (o.x.t+' '+o.x.a).toLowerCase().includes(f));
+  el.innerHTML = '<div class="lib"><div class="chips">'+chips+'</div><input id="libq" placeholder="Lọc trong thể loại này…" value="'+esc(libFilter)+'">'
+    + (songs.length ? songs.map(o => `<div class="entry"><div class="info"><div class="title">${esc(o.x.t)}</div><div class="ch">${esc(o.x.a)}</div></div>
+        <button class="ghost" data-lib="find" data-i="${o.i}">Tìm</button><button data-lib="add" data-i="${o.i}">+ Chờ</button></div>`).join('') : '<div class="empty">Không có bài phù hợp.</div>') + '</div>';
+  const inp = $('#libq'); if (inp && document.activeElement && document.activeElement.id==='libq') inp.focus();
+}
+function entryQuery(x){ return x.a ? x.t+' '+x.a : x.t; }
+
 function render(){
+  if (tab==='lib'){ renderLib(); return; }
   const el = $('#list');
   let list = tab==='search' ? results : tab==='fav' ? state.favorites : tab==='pending' ? state.pending : state.history;
   if (busy && tab==='search' && !results.length){ el.innerHTML='<div class="spinner">Đang tìm…</div>'; return; }
@@ -105,7 +133,7 @@ async function refreshState(){
     if (!s.ok) return;
     state = s;
     $('#status').textContent = `Đã kết nối TV • Chờ trên TV: ${s.pending.length} bài` + (s.sending ? ` • Đang gửi ${s.sending}` : '');
-    if (tab !== 'search') render();
+    if (tab !== 'search' && tab !== 'lib') render();
   } catch(e){ $('#status').textContent = 'Mất kết nối với TV'; }
 }
 
@@ -138,13 +166,28 @@ async function more(){
 
 function setTab(t){
   tab = t;
+  if (t==='lib') loadCatalog().then(render);
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab===t));
   render();
 }
 
 $('#f').addEventListener('submit', e => { e.preventDefault(); const q=$('#q').value.trim(); if(q){ $('#q').blur(); search(q); } });
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { setTab(b.dataset.tab); refreshState(); }));
+$('#list').addEventListener('input', e => {
+  if (e.target.id==='libq'){ libFilter = e.target.value; const pos=e.target.selectionStart; renderLib(); const n=$('#libq'); n.focus(); n.setSelectionRange(pos,pos); }
+});
 $('#list').addEventListener('click', async e => {
+  const chip = e.target.closest('button[data-cat]');
+  if (chip){ cat = +chip.dataset.cat; libFilter=''; renderLib(); return; }
+  const lb = e.target.closest('button[data-lib]');
+  if (lb){
+    const x = catalog[cat].songs[+lb.dataset.i];
+    if (lb.dataset.lib==='find'){ $('#q').value = entryQuery(x); search(entryQuery(x)); return; }
+    lb.disabled = true; lb.textContent = '…';
+    try { const r = await api('/api/quick', { q:entryQuery(x), mode:'pending' }); toast(r.message); }
+    catch(err){ toast('Không kết nối được TV'); }
+    lb.disabled = false; lb.textContent = '+ Chờ'; refreshState(); return;
+  }
   if (e.target.id === 'more') return more();
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const s = $('#list')._list[+b.dataset.i]; if (!s) return;

@@ -17,6 +17,8 @@ import org.json.JSONObject
  *  POST /api/pending  {song}    thêm vào danh sách chờ trên TV
  *  POST /api/fav      {song}    bật/tắt yêu thích
  *  POST /api/link     {url}     gửi một link YouTube bất kỳ
+ *  GET  /api/catalog            thư viện bài hát theo thể loại
+ *  POST /api/quick    {q,mode}  tìm bài, lấy kết quả đầu: mode=pending (danh sách chờ) hoặc sing (gửi ngay)
  */
 class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
 
@@ -94,6 +96,23 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     thumb = "https://i.ytimg.com/vi/$id/mqdefault.jpg")
                 Dispatcher.enqueue(song)
                 ok("message", "Đã gửi link sang SmartTube")
+            }
+
+            path == "/api/catalog" ->
+                newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", Catalog.rawJson(context))
+
+            path == "/api/quick" -> {
+                val body = readBody(s)
+                val q = body.optString("q")
+                if (q.isBlank()) return ok("message", "Thiếu tên bài")
+                val song = SearchRepo.search(q).songs.firstOrNull() ?: return ok("message", "Không tìm thấy bài trên YouTube")
+                if (body.optString("mode") == "sing") {
+                    Dispatcher.enqueue(song)
+                    ok("message", "Đã gửi: ${song.title}")
+                } else {
+                    val added = Store.addPending(song)
+                    ok("message", (if (added) "Đã thêm: " else "Đã có trong danh sách chờ: ") + song.title)
+                }
             }
 
             else -> newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Not found")
