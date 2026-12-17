@@ -109,7 +109,8 @@ class MainActivity : AppCompatActivity() {
         btnSingAll.setOnClickListener { singAll() }
         findViewById<Button>(R.id.btnLibrary).setOnClickListener { showCategories() }
         findViewById<Button>(R.id.btnOpenSmartTube).setOnClickListener {
-            SmartTube.openApp(this)?.let { toast(it) }
+            if (SmartTube.findPackage(this) == null) offerInstallSmartTube()
+            else SmartTube.openApp(this)?.let { toast(it) }
         }
         btnPermission.setOnClickListener { askOverlayPermission() }
 
@@ -118,6 +119,7 @@ class MainActivity : AppCompatActivity() {
 
         showTab(Tab.SEARCH)
         etSearch.requestFocus()
+        if (savedInstanceState == null && SmartTube.findPackage(this) == null) offerInstallSmartTube()
     }
 
     override fun onResume() {
@@ -355,16 +357,63 @@ class MainActivity : AppCompatActivity() {
 
     private fun singNow(songs: List<Song>) {
         if (SmartTube.findPackage(this) == null) {
-            AlertDialog.Builder(this)
-                .setTitle("Chưa cài SmartTube")
-                .setMessage("Cài bản SmartTube mới nhất (bản beta) từ trang github.com/yuliskov/SmartTube rồi thử lại.")
-                .setPositiveButton("OK", null)
-                .show()
             songs.forEach { Store.addPending(it) }
+            offerInstallSmartTube()
             return
         }
         if (songs.size > 1) toast("Đang gửi ${songs.size} bài sang SmartTube…")
         Dispatcher.enqueue(songs)
+    }
+
+    // ---------------- Cài SmartTube ----------------
+
+    private fun offerInstallSmartTube() {
+        AlertDialog.Builder(this)
+            .setTitle("Chưa cài SmartTube")
+            .setMessage("Tải bản SmartTube mới nhất từ GitHub và cài ngay? (cần mạng, khoảng vài chục MB). Các bài đã chọn được giữ trong danh sách chờ.")
+            .setPositiveButton("Tải và cài") { _, _ -> downloadSmartTube() }
+            .setNegativeButton("Để sau", null)
+            .show()
+    }
+
+    private fun downloadSmartTube() {
+        if (!SmartTubeInstaller.canInstall(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("Cho phép cài ứng dụng")
+                .setMessage("Bật \"Cho phép từ nguồn này\" cho Karaoke TV ở màn hình sắp mở, rồi quay lại và bấm Tải và cài lần nữa.")
+                .setPositiveButton("Mở cài đặt") { _, _ ->
+                    if (!SmartTubeInstaller.openInstallPermission(this)) toast("TV không có màn hình này, cài thủ công bằng adb hoặc USB")
+                }
+                .show()
+            return
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Đang tải SmartTube")
+            .setMessage("Đang tìm bản mới nhất…")
+            .setCancelable(false)
+            .show()
+        io.execute {
+            try {
+                val asset = SmartTubeInstaller.findLatest()
+                main.post { dialog.setMessage("Đang tải ${asset.name}…") }
+                val apk = SmartTubeInstaller.download(applicationContext, asset) { p ->
+                    main.post { dialog.setMessage("Đang tải ${asset.name}… " + if (p >= 0) "$p%" else "") }
+                }
+                main.post {
+                    dialog.dismiss()
+                    SmartTubeInstaller.install(this, apk)
+                }
+            } catch (e: Exception) {
+                main.post {
+                    dialog.dismiss()
+                    AlertDialog.Builder(this)
+                        .setTitle("Không tải được SmartTube")
+                        .setMessage(RemoteServer.friendlyError(e) + "\n\nBạn có thể tải thủ công tại:\n" + SmartTubeInstaller.RELEASES_PAGE)
+                        .setPositiveButton("OK", null)
+                        .show()
+                }
+            }
+        }
     }
 
     // ---------------- Quyền ----------------

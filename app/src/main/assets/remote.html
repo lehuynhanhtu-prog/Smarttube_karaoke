@@ -121,7 +121,8 @@ function render(){
         <button data-act="sing" data-i="${i}">Hát</button>
         ${tab==='pending'
           ? `<button class="star" data-act="remove" data-i="${i}">Xóa</button>`
-          : `<button class="star ${isFav(s.id)?'on':''}" data-act="fav" data-i="${i}">${isFav(s.id)?'★':'☆'}</button>`}
+          : `<button class="ghost" data-act="pend" data-i="${i}">+ Chờ</button>
+             <button class="star ${isFav(s.id)?'on':''}" data-act="fav" data-i="${i}">${isFav(s.id)?'★':'☆'}</button>`}
       </div>
     </div>`).join('') + (tab==='search' && next ? '<button class="ghost more" id="more">Tải thêm</button>' : '');
   el._list = list;
@@ -196,6 +197,8 @@ $('#list').addEventListener('click', async e => {
     if (b.dataset.act==='sing'){
       if (tab==='pending') await api('/api/pending/remove', s);
       const r = await api('/api/sing', s); toast(r.message);
+    } else if (b.dataset.act==='pend'){
+      const r = await api('/api/pending', s); toast(r.message);
     } else if (b.dataset.act==='fav'){
       const r = await api('/api/fav', s); toast(r.message);
     } else if (b.dataset.act==='remove'){
