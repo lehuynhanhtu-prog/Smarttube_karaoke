@@ -43,7 +43,9 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 val q = s.parms["q"].orEmpty()
                 if (q.isBlank()) return ok("message", "Nhập tên bài")
                 val suffix = s.parms["suffix"]?.let { it == "1" } ?: Store.addKaraokeSuffix
-                result(SearchRepo.search(q, suffix))
+                val r = SearchRepo.search(q, suffix)
+                Store.addSearch(q)
+                result(r)
             }
 
             path == "/api/more" -> result(SearchRepo.more(s.parms["token"].orEmpty()))
@@ -54,6 +56,8 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     .put("favorites", Song.listToJson(Store.favorites()))
                     .put("pending", Song.listToJson(Store.pending()))
                     .put("history", Song.listToJson(Store.history().take(100)))
+                    .put("searches", org.json.JSONArray(Store.searches()))
+                    .put("overlay", !SmartTube.needsOverlayPermission(context))
                     .put("sending", Dispatcher.pendingCount())
                     .put("suffix", Store.addKaraokeSuffix)
             )
@@ -61,7 +65,9 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             path == "/api/sing" -> {
                 val song = bodySong(s) ?: return bad()
                 Dispatcher.enqueue(song)
-                ok("message", "Đã gửi: ${song.title}")
+                ok("message", if (SmartTube.needsOverlayPermission(context))
+                    "Đã gửi, nhưng TV chưa cấp quyền \"Hiển thị trên ứng dụng khác\" nên có thể không phát. Cấp quyền trên TV."
+                else "Đã gửi: ${song.title}")
             }
 
             path == "/api/pending" -> {
@@ -97,6 +103,8 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 Dispatcher.enqueue(song)
                 ok("message", "Đã gửi link sang SmartTube")
             }
+
+            path == "/api/search/clear" -> { Store.clearSearches(); ok("message", "Đã xóa lịch sử tìm kiếm") }
 
             path == "/api/catalog" ->
                 newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", Catalog.rawJson(context))

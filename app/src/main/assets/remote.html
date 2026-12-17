@@ -17,6 +17,10 @@
   button { border:0; border-radius:12px; padding:10px 14px; font-size:15px; font-weight:600; color:#fff; background:var(--accent); cursor:pointer; }
   button.ghost { background:var(--card); color:var(--text); }
   button:active { transform:scale(.97); }
+  .hist { display:flex; gap:6px; overflow-x:auto; margin-top:8px; align-items:center; }
+  .hist:empty { display:none; }
+  .hist button { background:var(--card); color:var(--text2); font-weight:500; white-space:nowrap; padding:6px 10px; font-size:13px; }
+  .hist button.clr { background:none; color:var(--accent2); }
   label.opt { display:flex; align-items:center; gap:6px; margin-top:8px; color:var(--text2); font-size:14px; }
   .tabs { display:flex; gap:6px; margin-top:10px; overflow-x:auto; }
   .tabs button { background:var(--card); color:var(--text2); font-weight:500; white-space:nowrap; padding:8px 12px; }
@@ -57,6 +61,7 @@
     <input type="search" id="q" placeholder="Tên bài hát, ca sĩ hoặc link YouTube" autocomplete="off" enterkeyhint="search">
     <button type="submit">Tìm</button>
   </form>
+  <div class="hist" id="hist"></div>
   <label class="opt"><input type="checkbox" id="suffix" checked> Tự thêm chữ “karaoke” khi tìm</label>
   <div class="tabs">
     <button data-tab="lib">📚 Thư viện</button>
@@ -84,6 +89,10 @@ async function api(path, body){
   return r.json();
 }
 function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function renderHist(){
+  const h = state.searches || [];
+  $('#hist').innerHTML = h.length ? '<span style="color:var(--text2);font-size:12px">🕓</span>' + h.slice(0,15).map((q,i)=>`<button data-h="${i}">${esc(q)}</button>`).join('') + '<button class="clr" data-h="clr">Xóa</button>' : '';
+}
 function isFav(id){ return state.favorites.some(s => s.id === id); }
 
 let catalog = null, cat = 0, libFilter = '';
@@ -133,7 +142,9 @@ async function refreshState(){
     const s = await api('/api/state');
     if (!s.ok) return;
     state = s;
-    $('#status').textContent = `Đã kết nối TV • Chờ trên TV: ${s.pending.length} bài` + (s.sending ? ` • Đang gửi ${s.sending}` : '');
+    renderHist();
+    $('#status').dataset.overlay = s.overlay ? '1' : '0';
+    $('#status').textContent = `Đã kết nối TV • Chờ trên TV: ${s.pending.length} bài` + (s.sending ? ` • Đang gửi ${s.sending}` : '') + (s.overlay ? '' : ' • ⚠ TV chưa cấp quyền hiển thị trên app khác');
     if (tab !== 'search' && tab !== 'lib') render();
   } catch(e){ $('#status').textContent = 'Mất kết nối với TV'; }
 }
@@ -148,7 +159,7 @@ async function search(q){
   try {
     const r = await api('/api/search?q='+encodeURIComponent(q)+'&suffix='+($('#suffix').checked?1:0));
     if (!r.ok){ toast(r.message); }
-    results = r.items || []; next = r.next || null;
+    results = r.items || []; next = r.next || null; refreshState();
   } catch(e){ toast('Không kết nối được TV'); }
   busy = false; render();
 }
@@ -172,6 +183,11 @@ function setTab(t){
   render();
 }
 
+$('#hist').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-h]'); if (!b) return;
+  if (b.dataset.h==='clr'){ await api('/api/search/clear'); state.searches=[]; renderHist(); return; }
+  const q = state.searches[+b.dataset.h]; if (q){ $('#q').value=q; search(q); }
+});
 $('#f').addEventListener('submit', e => { e.preventDefault(); const q=$('#q').value.trim(); if(q){ $('#q').blur(); search(q); } });
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { setTab(b.dataset.tab); refreshState(); }));
 $('#list').addEventListener('input', e => {

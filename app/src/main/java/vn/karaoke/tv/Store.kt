@@ -20,6 +20,7 @@ object Store {
     private val favorites = mutableListOf<Song>()
     private val pending = mutableListOf<Song>()
     private val history = mutableListOf<Song>()
+    private val searches = mutableListOf<String>()
 
     var addKaraokeSuffix: Boolean = true
         set(value) {
@@ -33,6 +34,7 @@ object Store {
             favorites += Song.listFromJson(load("favorites"))
             pending += Song.listFromJson(load("pending"))
             history += Song.listFromJson(load("history"))
+            load("searches")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it.isNotBlank() }?.let { searches.add(it) } }
         }
         addKaraokeSuffix = prefs.getBoolean("suffix", true)
     }
@@ -48,6 +50,7 @@ object Store {
             .putString("favorites", Song.listToJson(favorites).toString())
             .putString("pending", Song.listToJson(pending).toString())
             .putString("history", Song.listToJson(history).toString())
+            .putString("searches", JSONArray(searches).toString())
             .apply()
         main.post { listeners.forEach { it() } }
     }
@@ -109,6 +112,23 @@ object Store {
 
     @Synchronized fun clearHistory() {
         history.clear()
+        save()
+    }
+
+    // ----- Lịch sử tìm kiếm -----
+    @Synchronized fun searches(): List<String> = searches.toList()
+
+    @Synchronized fun addSearch(q: String) {
+        val t = q.trim()
+        if (t.isEmpty()) return
+        searches.removeAll { it.equals(t, ignoreCase = true) }
+        searches.add(0, t)
+        while (searches.size > 40) searches.removeAt(searches.size - 1)
+        save()
+    }
+
+    @Synchronized fun clearSearches() {
+        searches.clear()
         save()
     }
 }

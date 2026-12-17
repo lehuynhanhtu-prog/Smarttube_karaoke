@@ -9,7 +9,11 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.graphics.PixelFormat
+import android.provider.Settings
 import android.util.Log
+import android.view.View
+import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
@@ -26,8 +30,37 @@ class RemoteService : Service() {
         startServer()
     }
 
+    private var overlay: View? = null
+
+    /**
+     * Cửa sổ trong suốt 1px: Android 10+ chỉ cho app chạy nền mở SmartTube khi app có cửa sổ đang hiện.
+     * Cần quyền "Hiển thị trên ứng dụng khác".
+     */
+    private fun ensureOverlay() {
+        if (overlay != null) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) return
+        try {
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
+            val lp = WindowManager.LayoutParams(
+                1, 1, type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT,
+            )
+            val v = View(this)
+            (getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(v, lp)
+            overlay = v
+        } catch (e: Exception) {
+            Log.w(TAG, "overlay failed", e)
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (server == null) startServer()
+        ensureOverlay()
         return START_STICKY
     }
 
@@ -72,6 +105,8 @@ class RemoteService : Service() {
     }
 
     override fun onDestroy() {
+        overlay?.let { try { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(it) } catch (e: Exception) {} }
+        overlay = null
         server?.stop()
         server = null
         port = 0

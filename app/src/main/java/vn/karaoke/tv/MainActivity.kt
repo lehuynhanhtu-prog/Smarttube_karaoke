@@ -108,6 +108,7 @@ class MainActivity : AppCompatActivity() {
 
         btnSingAll.setOnClickListener { singAll() }
         findViewById<Button>(R.id.btnLibrary).setOnClickListener { showCategories() }
+        findViewById<Button>(R.id.btnSearchHistory).setOnClickListener { showSearchHistory() }
         findViewById<Button>(R.id.btnOpenSmartTube).setOnClickListener {
             if (SmartTube.findPackage(this) == null) offerInstallSmartTube()
             else SmartTube.openApp(this)?.let { toast(it) }
@@ -125,6 +126,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         Store.addListener(storeListener)
+        RemoteService.start(this)
         refreshStatus()
         refreshCounts()
         // Máy chủ khởi động trong vài trăm ms: cập nhật mã QR lại sau đó
@@ -241,9 +243,21 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun showSearchHistory() {
+        val list = Store.searches()
+        if (list.isEmpty()) { toast("Chưa có lịch sử tìm kiếm"); return }
+        AlertDialog.Builder(this)
+            .setTitle("🕓 Tìm gần đây")
+            .setItems(list.toTypedArray()) { _, i -> etSearch.setText(list[i]); doSearch() }
+            .setNegativeButton("Đóng", null)
+            .setNeutralButton("Xóa lịch sử") { _, _ -> Store.clearSearches(); toast("Đã xóa lịch sử tìm kiếm") }
+            .show()
+    }
+
     private fun doSearch() {
         val q = etSearch.text.toString().trim()
         if (q.isEmpty()) { toast("Nhập tên bài hát"); return }
+        Store.addSearch(q)
         hideKeyboard()
         lastQuery = q
         loading = true

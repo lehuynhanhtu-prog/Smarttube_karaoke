@@ -38,6 +38,7 @@
 
             <Button android:id="@+id/btnTabSearch" style="@style/SideButton" android:layout_marginTop="14dp" android:text="🔍  Tìm bài" />
             <Button android:id="@+id/btnLibrary" style="@style/SideButton" android:text="📚  Thư viện bài hát" />
+            <Button android:id="@+id/btnSearchHistory" style="@style/SideButton" android:text="🕓  Lịch sử tìm kiếm" />
             <Button android:id="@+id/btnTabFav" style="@style/SideButton" android:text="★  Yêu thích" />
             <Button android:id="@+id/btnTabPending" style="@style/SideButton" android:text="📋  Danh sách chờ" />
             <Button android:id="@+id/btnTabHistory" style="@style/SideButton" android:text="🕘  Đã hát" />
