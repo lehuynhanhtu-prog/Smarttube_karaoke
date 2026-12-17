@@ -107,6 +107,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnSingAll.setOnClickListener { singAll() }
+        findViewById<Button>(R.id.btnNext).setOnClickListener { singNext() }
         findViewById<Button>(R.id.btnLibrary).setOnClickListener { showCategories() }
         findViewById<Button>(R.id.btnSearchHistory).setOnClickListener { showSearchHistory() }
         findViewById<Button>(R.id.btnOpenSmartTube).setOnClickListener {
@@ -314,7 +315,8 @@ class MainActivity : AppCompatActivity() {
     private fun badgeFor(song: Song): String {
         val parts = mutableListOf<String>()
         if (Store.isFavorite(song.id)) parts += "★"
-        if (tab != Tab.PENDING && Store.pending().any { it.id == song.id }) parts += "Đang chờ"
+        if (tab == Tab.PENDING) { if (Store.isSent(song.id)) parts += "✓ Đã gửi" }
+        else if (Store.pending().any { it.id == song.id }) parts += if (Store.isSent(song.id)) "✓ Đã gửi" else "Đang chờ"
         return parts.joinToString(" ")
     }
 
@@ -354,7 +356,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle(song.title)
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> { Store.removePending(song.id); singNow(listOf(song)) }
+                    0 -> singNow(listOf(song))
                     1 -> Store.movePending(song.id, -1)
                     2 -> Store.movePending(song.id, +1)
                     3 -> Store.removePending(song.id)
@@ -364,19 +366,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun singAll() {
-        val all = Store.pending()
-        if (all.isEmpty()) { toast("Danh sách chờ trống"); return }
-        singNow(Store.takeAllPending())
+        val all = Store.unsentPending()
+        if (all.isEmpty()) { toast("Không còn bài chưa gửi trong danh sách chờ"); return }
+        singNow(all, queue = true)
     }
 
-    private fun singNow(songs: List<Song>) {
+    private fun singNext() {
+        val next = Store.unsentPending().firstOrNull()
+        if (next == null) { toast("Không còn bài chưa hát trong danh sách chờ"); return }
+        singNow(listOf(next))
+    }
+
+    /** queue=false: dừng bài đang hát và phát ngay (bài đầu); queue=true: xếp hết vào hàng chờ SmartTube. */
+    private fun singNow(songs: List<Song>, queue: Boolean = false) {
         if (SmartTube.findPackage(this) == null) {
             songs.forEach { Store.addPending(it) }
             offerInstallSmartTube()
             return
         }
-        if (songs.size > 1) toast("Đang gửi ${songs.size} bài sang SmartTube…")
-        Dispatcher.enqueue(songs)
+        if (queue) {
+            if (songs.size > 1) toast("Đang gửi ${songs.size} bài vào hàng chờ SmartTube…")
+            Dispatcher.enqueue(songs)
+        } else {
+            songs.forEach { Dispatcher.playNow(it) }
+        }
     }
 
     // ---------------- Cài SmartTube ----------------

@@ -102,7 +102,8 @@ object Dispatcher {
     private const val GAP_MS = 2500L
 
     private val handler = Handler(Looper.getMainLooper())
-    private val queue = ArrayDeque<Song>()
+    private class Item(val song: Song, val replace: Boolean)
+    private val queue = ArrayDeque<Item>()
     private var lastSendAt = 0L
     private var lastWasFirst = false
     private var scheduled = false
@@ -117,13 +118,27 @@ object Dispatcher {
 
     fun pendingCount(): Int = synchronized(queue) { queue.size }
 
+    /** Xếp các bài vào hàng chờ của SmartTube (không cắt bài đang hát). */
     fun enqueue(songs: List<Song>) {
         if (songs.isEmpty()) return
-        synchronized(queue) { songs.forEach { queue.addLast(it) } }
+        synchronized(queue) { songs.forEach { queue.addLast(Item(it, false)) } }
         handler.post { schedule() }
     }
 
     fun enqueue(song: Song) = enqueue(listOf(song))
+
+    /** Dừng bài đang hát và phát ngay bài này. Các bài xếp hàng sau đó vẫn được gửi tiếp. */
+    fun playNow(song: Song) {
+        handler.post {
+            val err = SmartTube.send(appContext, song, addToQueue = false)
+            if (err == null) {
+                Store.addHistory(song)
+                Store.markSent(song.id)
+                lastSendAt = System.currentTimeMillis()
+                lastWasFirst = true   // chờ trình phát mở xong rồi mới gửi bài xếp hàng tiếp theo
+            } else onError?.invoke("${song.title}: $err")
+        }
+    }
 
     private fun schedule() {
         if (scheduled) return
@@ -137,7 +152,7 @@ object Dispatcher {
     }
 
     private fun sendNext() {
-        val song = synchronized(queue) { queue.pollFirst() } ?: return
+        val song = (synchronized(queue) { queue.pollFirst() } ?: return).song
         val now = System.currentTimeMillis()
         // Nếu lâu rồi chưa gửi gì thì coi như trình phát có thể chưa mở: lần sau chờ lâu hơn
         lastWasFirst = now - lastSendAt > 15 * 60 * 1000L
@@ -145,6 +160,7 @@ object Dispatcher {
         val err = SmartTube.send(appContext, song, addToQueue = true)
         if (err == null) {
             Store.addHistory(song)
+            Store.markSent(song.id)
         } else {
             onError?.invoke("${song.title}: $err")
         }

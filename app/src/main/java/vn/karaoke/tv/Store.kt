@@ -21,6 +21,7 @@ object Store {
     private val pending = mutableListOf<Song>()
     private val history = mutableListOf<Song>()
     private val searches = mutableListOf<String>()
+    private val sent = mutableSetOf<String>()   // mã bài trong danh sách chờ đã gửi sang SmartTube
 
     var addKaraokeSuffix: Boolean = true
         set(value) {
@@ -34,6 +35,7 @@ object Store {
             favorites += Song.listFromJson(load("favorites"))
             pending += Song.listFromJson(load("pending"))
             history += Song.listFromJson(load("history"))
+            load("sent")?.let { a -> for (i in 0 until a.length()) sent.add(a.optString(i)) }
             load("searches")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it.isNotBlank() }?.let { searches.add(it) } }
         }
         addKaraokeSuffix = prefs.getBoolean("suffix", true)
@@ -50,6 +52,7 @@ object Store {
             .putString("favorites", Song.listToJson(favorites).toString())
             .putString("pending", Song.listToJson(pending).toString())
             .putString("history", Song.listToJson(history).toString())
+            .putString("sent", JSONArray(sent.toList()).toString())
             .putString("searches", JSONArray(searches).toString())
             .apply()
         main.post { listeners.forEach { it() } }
@@ -74,14 +77,33 @@ object Store {
     @Synchronized fun pending(): List<Song> = pending.toList()
 
     @Synchronized fun addPending(song: Song): Boolean {
-        if (pending.any { it.id == song.id }) return false
+        if (pending.any { it.id == song.id }) {
+            if (sent.remove(song.id)) { save(); return true }   // thêm lại bài đã gửi
+            return false
+        }
         pending.add(song)
         save()
         return true
     }
 
+    @Synchronized fun isSent(id: String) = sent.contains(id)
+
+    /** Đánh dấu bài (nếu đang trong danh sách chờ) là đã gửi sang SmartTube. */
+    @Synchronized fun markSent(id: String) {
+        if (pending.any { it.id == id } && sent.add(id)) save()
+    }
+
+    @Synchronized fun unsentPending(): List<Song> = pending.filter { it.id !in sent }
+
+    @Synchronized fun clearSentPending() {
+        pending.removeAll { it.id in sent }
+        sent.clear()
+        save()
+    }
+
     @Synchronized fun removePending(id: String) {
         pending.removeAll { it.id == id }
+        sent.remove(id)
         save()
     }
 

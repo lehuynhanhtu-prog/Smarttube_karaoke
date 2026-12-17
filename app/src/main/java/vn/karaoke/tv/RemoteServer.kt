@@ -13,7 +13,8 @@ import org.json.JSONObject
  *  GET  /api/search?q=&suffix=1 tìm bài
  *  GET  /api/more?token=        tải thêm kết quả
  *  GET  /api/state              yêu thích, danh sách chờ, đã hát
- *  POST /api/sing     {song}    gửi ngay sang SmartTube (vào hàng chờ phát)
+ *  POST /api/sing     {song}    dừng bài đang hát, phát ngay bài này
+ *  POST /api/next               hát bài chưa gửi đầu tiên trong danh sách chờ (phát ngay)
  *  POST /api/pending  {song}    thêm vào danh sách chờ trên TV
  *  POST /api/fav      {song}    bật/tắt yêu thích
  *  POST /api/link     {url}     gửi một link YouTube bất kỳ
@@ -54,7 +55,9 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 JSONObject()
                     .put("ok", true)
                     .put("favorites", Song.listToJson(Store.favorites()))
-                    .put("pending", Song.listToJson(Store.pending()))
+                    .put("pending", org.json.JSONArray().apply {
+                        Store.pending().forEach { put(it.toJson().put("sent", Store.isSent(it.id))) }
+                    })
                     .put("history", Song.listToJson(Store.history().take(100)))
                     .put("searches", org.json.JSONArray(Store.searches()))
                     .put("overlay", !SmartTube.needsOverlayPermission(context))
@@ -64,11 +67,19 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
 
             path == "/api/sing" -> {
                 val song = bodySong(s) ?: return bad()
-                Dispatcher.enqueue(song)
+                Dispatcher.playNow(song)
                 ok("message", if (SmartTube.needsOverlayPermission(context))
                     "Đã gửi, nhưng TV chưa cấp quyền \"Hiển thị trên ứng dụng khác\" nên có thể không phát. Cấp quyền trên TV."
-                else "Đã gửi: ${song.title}")
+                else "Đang phát: ${song.title}")
             }
+
+            path == "/api/next" -> {
+                val song = Store.unsentPending().firstOrNull() ?: return ok("message", "Không còn bài chưa hát trong danh sách chờ")
+                Dispatcher.playNow(song)
+                ok("message", "Đang phát: ${song.title}")
+            }
+
+            path == "/api/pending/clear_sent" -> { Store.clearSentPending(); ok("message", "Đã xóa các bài đã gửi") }
 
             path == "/api/pending" -> {
                 val song = bodySong(s) ?: return bad()
@@ -83,9 +94,9 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             }
 
             path == "/api/pending/sing" -> {
-                val all = Store.takeAllPending()
+                val all = Store.unsentPending()
                 Dispatcher.enqueue(all)
-                ok("message", "Đã gửi ${all.size} bài sang SmartTube")
+                ok("message", if (all.isEmpty()) "Không còn bài chưa gửi" else "Đã gửi ${all.size} bài vào hàng chờ SmartTube")
             }
 
             path == "/api/fav" -> {
@@ -100,8 +111,8 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 val id = Song.extractId(body.optString("url")) ?: return ok("message", "Link YouTube không hợp lệ")
                 val song = Song(id = id, title = body.optString("title").ifBlank { "Video $id" },
                     thumb = "https://i.ytimg.com/vi/$id/mqdefault.jpg")
-                Dispatcher.enqueue(song)
-                ok("message", "Đã gửi link sang SmartTube")
+                Dispatcher.playNow(song)
+                ok("message", "Đang phát link")
             }
 
             path == "/api/search/clear" -> { Store.clearSearches(); ok("message", "Đã xóa lịch sử tìm kiếm") }
@@ -115,8 +126,8 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                 if (q.isBlank()) return ok("message", "Thiếu tên bài")
                 val song = SearchRepo.search(q).songs.firstOrNull() ?: return ok("message", "Không tìm thấy bài trên YouTube")
                 if (body.optString("mode") == "sing") {
-                    Dispatcher.enqueue(song)
-                    ok("message", "Đã gửi: ${song.title}")
+                    Dispatcher.playNow(song)
+                    ok("message", "Đang phát: ${song.title}")
                 } else {
                     val added = Store.addPending(song)
                     ok("message", (if (added) "Đã thêm: " else "Đã có trong danh sách chờ: ") + song.title)

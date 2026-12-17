@@ -74,7 +74,8 @@
 <main id="list"><div class="empty">Tìm bài rồi bấm <b>Hát</b> để thêm vào hàng chờ của SmartTube.</div></main>
 <div class="bar">
   <div class="info2" id="status">Đang kết nối TV…</div>
-  <button class="ghost" id="singPending">▶ Hát DS chờ</button>
+  <button class="ghost" id="singPending">▶ DS chờ</button>
+  <button id="nextSong">⏭ Bài tiếp</button>
 </div>
 <div id="toast"></div>
 
@@ -125,7 +126,7 @@ function render(){
   el.innerHTML = list.map((s,i) => `
     <div class="song">
       <div class="thumb"><img loading="lazy" src="${esc(s.thumb || 'https://i.ytimg.com/vi/'+s.id+'/mqdefault.jpg')}" alt="">${s.durationText?`<span class="dur">${esc(s.durationText)}</span>`:''}</div>
-      <div class="info"><div class="title">${esc(s.title)}</div><div class="ch">${esc(s.channel)}</div></div>
+      <div class="info"><div class="title">${s.sent?'<span style="color:var(--accent2)">✓ Đã gửi · </span>':''}${esc(s.title)}</div><div class="ch">${esc(s.channel)}</div></div>
       <div class="acts">
         <button data-act="sing" data-i="${i}">Hát</button>
         ${tab==='pending'
@@ -134,6 +135,7 @@ function render(){
              <button class="star ${isFav(s.id)?'on':''}" data-act="fav" data-i="${i}">${isFav(s.id)?'★':'☆'}</button>`}
       </div>
     </div>`).join('') + (tab==='search' && next ? '<button class="ghost more" id="more">Tải thêm</button>' : '');
+  if (tab==='pending' && list.some(x=>x.sent)) el.innerHTML += '<button class="ghost more" id="clrSent">Xóa các bài đã gửi</button>';
   el._list = list;
 }
 
@@ -205,13 +207,13 @@ $('#list').addEventListener('click', async e => {
     catch(err){ toast('Không kết nối được TV'); }
     lb.disabled = false; lb.textContent = '+ Chờ'; refreshState(); return;
   }
+  if (e.target.id === 'clrSent'){ const r = await api('/api/pending/clear_sent', {}); toast(r.message); await refreshState(); return render(); }
   if (e.target.id === 'more') return more();
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const s = $('#list')._list[+b.dataset.i]; if (!s) return;
   b.disabled = true;
   try {
     if (b.dataset.act==='sing'){
-      if (tab==='pending') await api('/api/pending/remove', s);
       const r = await api('/api/sing', s); toast(r.message);
     } else if (b.dataset.act==='pend'){
       const r = await api('/api/pending', s); toast(r.message);
@@ -223,6 +225,10 @@ $('#list').addEventListener('click', async e => {
   } catch(err){ toast('Không kết nối được TV'); }
   b.disabled = false;
   await refreshState(); render();
+});
+$('#nextSong').addEventListener('click', async () => {
+  try { const r = await api('/api/next', {}); toast(r.message); } catch(e){ toast('Không kết nối được TV'); }
+  refreshState();
 });
 $('#singPending').addEventListener('click', async () => {
   try { const r = await api('/api/pending/sing', {}); toast(r.message); } catch(e){ toast('Không kết nối được TV'); }

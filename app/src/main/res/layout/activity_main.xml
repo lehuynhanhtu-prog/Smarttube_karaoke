@@ -51,6 +51,7 @@
                 android:textColor="@color/accent2"
                 android:textStyle="bold" />
 
+            <Button android:id="@+id/btnNext" style="@style/SideButton" android:text="⏭  Hát bài tiếp theo" android:textColor="@color/accent2" />
             <Button android:id="@+id/btnOpenSmartTube" style="@style/SideButton" android:text="📺  Mở SmartTube" />
 
             <TextView
