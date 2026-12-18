@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karaoke TV – Tải app và hướng dẫn</title>
+<meta name="claude:search" content="Trang tải ứng dụng Karaoke TV cho Android TV và hướng dẫn sử dụng bằng tiếng Việt. Có nút tải file APK, các bước cài đặt, cấp quyền, quét mã QR bằng điện thoại, tìm bài, giọng nói, danh sách chờ. Giao diện tối, một cột, dạng trang giới thiệu app.">
+<style>
+  :root { --bg:#12121A; --panel:#1C1C28; --card:#262636; --accent:#FF4F7B; --accent2:#FFC24F; --text:#F2F2F7; --text2:#A8A8BC; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:24px 16px 64px; }
+  header { text-align:center; padding:32px 0 16px; }
+  h1 { margin:0 0 8px; font-size:34px; color:var(--accent); }
+  header p { margin:0 auto; max-width:520px; color:var(--text2); }
+  .dl { display:inline-block; margin:22px 0 6px; background:var(--accent); color:#fff; font-weight:700; font-size:19px; padding:14px 28px; border-radius:14px; text-decoration:none; }
+  .dl:hover { filter:brightness(1.1); }
+  .small { color:var(--text2); font-size:13px; }
+  section { background:var(--panel); border-radius:16px; padding:20px 22px; margin:18px 0; }
+  h2 { margin:0 0 10px; font-size:21px; color:var(--accent2); }
+  ol, ul { padding-left:22px; margin:8px 0; }
+  li { margin:6px 0; }
+  code { background:var(--card); padding:2px 7px; border-radius:6px; font-size:14px; word-break:break-all; }
+  pre { background:var(--card); padding:12px 14px; border-radius:10px; overflow-x:auto; font-size:14px; }
+  .note { border-left:4px solid var(--accent2); background:var(--card); padding:10px 14px; border-radius:0 10px 10px 0; margin:12px 0; color:var(--text2); }
+  a { color:var(--accent2); }
+  footer { text-align:center; color:var(--text2); font-size:13px; margin-top:30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>🎤 Karaoke TV</h1>
+  <p>Chọn bài karaoke bằng điện thoại, hát trên TV bằng SmartTube, không bị quảng cáo chen ngang.</p>
+  <a class="dl" href="https://github.com/lehuynhanhtu-prog/Smarttube_karaoke/releases/latest/download/KaraokeTV.apk">⬇ Tải KaraokeTV.apk</a><br>
+  <span class="small">Dành cho Android TV / TV box Android 5.0 trở lên. Dùng trong gia đình.</span>
+</header>
+
+<section>
+  <h2>1. Cài đặt trên TV</h2>
+  <ol>
+    <li>Tải file <b>KaraokeTV.apk</b> bằng nút ở trên. Chép vào TV bằng USB, hoặc dùng app như <i>Send Files to TV</i>, hoặc tải thẳng trên trình duyệt của TV nếu có.</li>
+    <li>Mở file bằng trình quản lý tệp của TV. Nếu TV hỏi, bật <b>Cho phép cài từ nguồn không rõ</b>.</li>
+    <li>Mở app <b>Karaoke TV</b>. Nếu TV chưa có SmartTube, app hỏi <b>Tải và cài</b>: bấm đồng ý, app tự tải bản SmartTube mới nhất từ GitHub và mở trình cài đặt.</li>
+  </ol>
+  <div class="note">Cần SmartTube <b>bản mới nhất (beta)</b>. Bản cũ sẽ phát đè bài đang hát thay vì xếp hàng.</div>
+</section>
+
+<section>
+  <h2>2. Cấp quyền (làm một lần)</h2>
+  <p>Để điện thoại bấm Hát được khi SmartTube đang chiếm màn hình, app cần quyền <b>Hiển thị trên ứng dụng khác</b>.</p>
+  <ul>
+    <li>Khi thấy cảnh báo màu vàng trong app, bấm <b>Cấp quyền</b> rồi bật quyền cho Karaoke TV.</li>
+    <li>TV không có màn hình này thì dùng máy tính có adb, kết nối TV rồi chạy:
+      <pre>adb shell appops set vn.karaoke.tv SYSTEM_ALERT_WINDOW allow</pre></li>
+  </ul>
+</section>
+
+<section>
+  <h2>3. Chọn bài bằng điện thoại</h2>
+  <ol>
+    <li>Điện thoại và TV dùng <b>cùng wifi</b>.</li>
+    <li>Trên màn hình Karaoke TV có <b>mã QR</b>. Dùng camera điện thoại quét, mở trang chọn bài (không cần cài app).</li>
+    <li>Gõ tên bài hoặc ca sĩ rồi bấm <b>Tìm</b>. App tự thêm chữ “karaoke”, bạn có thể tắt. Dán link YouTube vào ô tìm cũng được.</li>
+    <li>Tìm bằng giọng nói: bấm <b>🎤</b> rồi đọc tên bài. Nếu trình duyệt chặn micro, bấm vào ô tìm và dùng <b>micro trên bàn phím</b> điện thoại.</li>
+    <li>Tab <b>📚 Thư viện</b> có hơn 240 bài thông dụng chia theo thể loại: Bolero, Trữ tình, Tiền chiến, Cách mạng, Nhạc Trịnh, Quê hương, Nhạc trẻ, V-Pop, Xuân/Tết, Thiếu nhi. Bấm <b>Tìm</b> để xem các bản karaoke, hoặc <b>+ Chờ</b> để thêm nhanh.</li>
+    <li>Các từ khóa đã tìm hiện thành nút ngay dưới ô tìm.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>4. Hát và danh sách chờ</h2>
+  <ul>
+    <li><b>Hát:</b> dừng bài đang hát và phát ngay bài vừa chọn.</li>
+    <li><b>+ Chờ:</b> thêm bài vào danh sách chờ để hát sau.</li>
+    <li><b>▶ DS chờ:</b> gửi các bài chưa gửi vào hàng chờ của SmartTube, bài sau tự phát khi bài trước hết.</li>
+    <li><b>⏭ Bài tiếp:</b> bỏ bài đang hát, phát ngay bài chưa hát đầu tiên trong danh sách chờ.</li>
+    <li>Bài đã gửi vẫn nằm trong danh sách chờ, có dấu <b>✓ Đã gửi</b>. Dùng <b>Xóa các bài đã gửi</b> để dọn.</li>
+    <li>★ lưu bài yêu thích, tab <b>🕘 Đã hát</b> lưu lịch sử.</li>
+  </ul>
+  <div class="note">App không đọc được hàng chờ của SmartTube. Muốn xóa hoặc đổi thứ tự bài đã gửi, vào hộp “Hàng chờ phát” trong SmartTube.</div>
+</section>
+
+<section>
+  <h2>5. Điều khiển trên TV</h2>
+  <ul>
+    <li>Dùng điều khiển TV: <b>OK</b> thêm bài vào danh sách chờ, <b>giữ OK</b> mở menu (hát ngay, yêu thích…).</li>
+    <li>Cột bên trái: Thư viện, Lịch sử tìm kiếm, Yêu thích, Danh sách chờ, Đã hát, Hát bài tiếp theo, Mở SmartTube.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Gặp lỗi?</h2>
+  <ul>
+    <li><b>Điện thoại không mở được trang:</b> kiểm tra cùng wifi, hoặc nhập địa chỉ ghi dưới mã QR.</li>
+    <li><b>Bấm Hát mà TV không phát:</b> kiểm tra đã cấp quyền ở bước 2 và SmartTube là bản mới.</li>
+    <li><b>Tìm không ra:</b> YouTube thỉnh thoảng chặn tạm, đợi vài phút rồi thử lại.</li>
+  </ul>
+</section>
+
+<footer>Việc chặn quảng cáo của YouTube trái điều khoản của YouTube, chỉ nên dùng trong gia đình. Mã nguồn: <a href="https://github.com/lehuynhanhtu-prog/Smarttube_karaoke">github.com/lehuynhanhtu-prog/Smarttube_karaoke</a></footer>
+</div>
+</body>
+</html>
