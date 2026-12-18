@@ -17,6 +17,8 @@
   button { border:0; border-radius:12px; padding:10px 14px; font-size:15px; font-weight:600; color:#fff; background:var(--accent); cursor:pointer; }
   button.ghost { background:var(--card); color:var(--text); }
   button:active { transform:scale(.97); }
+  #mic.rec { background:var(--accent); animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.55; } }
   .hist { display:flex; gap:6px; overflow-x:auto; margin-top:8px; align-items:center; }
   .hist:empty { display:none; }
   .hist button { background:var(--card); color:var(--text2); font-weight:500; white-space:nowrap; padding:6px 10px; font-size:13px; }
@@ -59,6 +61,7 @@
   <h1>🎤 Karaoke TV</h1>
   <form class="row" id="f">
     <input type="search" id="q" placeholder="Tên bài hát, ca sĩ hoặc link YouTube" autocomplete="off" enterkeyhint="search">
+    <button type="button" id="mic" class="ghost" title="Tìm bằng giọng nói">🎤</button>
     <button type="submit">Tìm</button>
   </form>
   <div class="hist" id="hist"></div>
@@ -185,6 +188,22 @@ function setTab(t){
   render();
 }
 
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+$('#mic').addEventListener('click', () => {
+  if (!SR){ toast('Trình duyệt không hỗ trợ giọng nói. Hãy bấm micro trên bàn phím điện thoại.'); $('#q').focus(); return; }
+  if (rec){ rec.stop(); return; }
+  rec = new SR(); rec.lang = 'vi-VN'; rec.interimResults = true; rec.maxAlternatives = 1;
+  let text = '';
+  rec.onstart = () => { $('#mic').classList.add('rec'); toast('Đang nghe… hãy nói tên bài'); };
+  rec.onresult = ev => { text = Array.from(ev.results).map(r => r[0].transcript).join(' '); $('#q').value = text; };
+  rec.onerror = ev => {
+    if (ev.error==='not-allowed' || ev.error==='service-not-allowed') toast('Trình duyệt chặn micro trên trang http. Hãy bấm micro trên bàn phím điện thoại để đọc.');
+    else if (ev.error!=='aborted' && ev.error!=='no-speech') toast('Lỗi giọng nói: '+ev.error);
+  };
+  rec.onend = () => { $('#mic').classList.remove('rec'); rec = null; text = text.trim(); if (text) search(text); };
+  try { rec.start(); } catch(e){ rec = null; }
+});
 $('#hist').addEventListener('click', async e => {
   const b = e.target.closest('button[data-h]'); if (!b) return;
   if (b.dataset.h==='clr'){ await api('/api/search/clear'); state.searches=[]; renderHist(); return; }
