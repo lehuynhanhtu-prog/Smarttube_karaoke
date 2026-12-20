@@ -188,6 +188,18 @@ function setTab(t){
   render();
 }
 
+// Xin quyền micro ngay lần đầu mở trang, để lúc bấm 🎤 không phải hỏi nữa (nếu trình duyệt cho phép)
+(async () => {
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    if (navigator.permissions) {
+      const st = await navigator.permissions.query({ name:'microphone' });
+      if (st.state !== 'prompt') return;
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    stream.getTracks().forEach(t => t.stop());
+  } catch(e){}
+})();
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 $('#mic').addEventListener('click', () => {
