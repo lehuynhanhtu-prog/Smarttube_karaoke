@@ -136,6 +136,19 @@ object Dispatcher {
 
     fun enqueue(song: Song) = enqueue(listOf(song))
 
+    /**
+     * Trình phát trong app lỗi: chuyển bài đầu và các bài sau sang SmartTube.
+     * Trả về false nếu TV chưa cài SmartTube.
+     */
+    fun fallbackToSmartTube(songs: List<Song>): Boolean {
+        if (songs.isEmpty() || SmartTube.findPackage(appContext) == null) return false
+        if (SmartTube.send(appContext, songs.first(), addToQueue = false) != null) return false
+        lastSendAt = System.currentTimeMillis()
+        lastWasFirst = true
+        handler.post { enqueueSmartTube(songs.drop(1)) }
+        return true
+    }
+
     /** Dừng bài đang hát và phát ngay bài này. Các bài xếp hàng sau đó vẫn được gửi tiếp. */
     fun playNow(song: Song) {
         if (Store.builtinPlayer) {
