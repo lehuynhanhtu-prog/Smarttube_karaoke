@@ -121,6 +121,11 @@ object Dispatcher {
     /** Xếp các bài vào hàng chờ của SmartTube (không cắt bài đang hát). */
     fun enqueue(songs: List<Song>) {
         if (songs.isEmpty()) return
+        if (Store.builtinPlayer) {
+            PlayerHost.enqueue(songs)
+            songs.forEach { Store.addHistory(it); Store.markSent(it.id) }
+            return
+        }
         synchronized(queue) { songs.forEach { queue.addLast(Item(it, false)) } }
         handler.post { schedule() }
     }
@@ -129,6 +134,11 @@ object Dispatcher {
 
     /** Dừng bài đang hát và phát ngay bài này. Các bài xếp hàng sau đó vẫn được gửi tiếp. */
     fun playNow(song: Song) {
+        if (Store.builtinPlayer) {
+            PlayerHost.playNow(song)
+            handler.post { Store.addHistory(song); Store.markSent(song.id) }
+            return
+        }
         handler.post {
             val err = SmartTube.send(appContext, song, addToQueue = false)
             if (err == null) {

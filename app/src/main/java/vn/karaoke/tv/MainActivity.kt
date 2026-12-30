@@ -108,6 +108,10 @@ class MainActivity : AppCompatActivity() {
 
         btnSingAll.setOnClickListener { singAll() }
         findViewById<Button>(R.id.btnNext).setOnClickListener { singNext() }
+        findViewById<Button>(R.id.btnPlayerMode).setOnClickListener {
+            Store.builtinPlayer = !Store.builtinPlayer
+            toast(if (Store.builtinPlayer) "Phát bằng trình phát trong app (thử nghiệm)" else "Phát bằng SmartTube")
+        }
         findViewById<Button>(R.id.btnLibrary).setOnClickListener { showCategories() }
         findViewById<Button>(R.id.btnSearchHistory).setOnClickListener { showSearchHistory() }
         findViewById<Button>(R.id.btnOpenSmartTube).setOnClickListener {
@@ -121,7 +125,7 @@ class MainActivity : AppCompatActivity() {
 
         showTab(Tab.SEARCH)
         etSearch.requestFocus()
-        if (savedInstanceState == null && SmartTube.findPackage(this) == null) offerInstallSmartTube()
+        if (savedInstanceState == null && !Store.builtinPlayer && SmartTube.findPackage(this) == null) offerInstallSmartTube()
     }
 
     override fun onResume() {
@@ -177,6 +181,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshCounts() {
+        findViewById<Button>(R.id.btnPlayerMode).text =
+            if (Store.builtinPlayer) "🎬  Trình phát: Trong app" else "🎬  Trình phát: SmartTube"
         val n = Store.pending().size
         tabButtons[Tab.PENDING]?.text = if (n > 0) "📋  Danh sách chờ ($n)" else "📋  Danh sách chờ"
         btnSingAll.text = if (n > 0) "▶  Hát danh sách chờ ($n)" else "▶  Hát danh sách chờ"
@@ -379,7 +385,7 @@ class MainActivity : AppCompatActivity() {
 
     /** queue=false: dừng bài đang hát và phát ngay (bài đầu); queue=true: xếp hết vào hàng chờ SmartTube. */
     private fun singNow(songs: List<Song>, queue: Boolean = false) {
-        if (SmartTube.findPackage(this) == null) {
+        if (!Store.builtinPlayer && SmartTube.findPackage(this) == null) {
             songs.forEach { Store.addPending(it) }
             offerInstallSmartTube()
             return

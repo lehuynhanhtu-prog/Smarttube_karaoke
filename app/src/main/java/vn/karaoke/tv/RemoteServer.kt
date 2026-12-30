@@ -60,7 +60,10 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     })
                     .put("history", Song.listToJson(Store.history().take(100)))
                     .put("searches", org.json.JSONArray(Store.searches()))
-                    .put("overlay", !SmartTube.needsOverlayPermission(context))
+                    .put("overlay", Store.builtinPlayer || !SmartTube.needsOverlayPermission(context))
+                    .put("builtin", Store.builtinPlayer)
+                    .put("now", PlayerHost.current?.title ?: JSONObject.NULL)
+                    .put("queue", org.json.JSONArray(PlayerHost.queued().map { it.title }))
                     .put("sending", Dispatcher.pendingCount())
                     .put("suffix", Store.addKaraokeSuffix)
             )
@@ -68,12 +71,16 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
             path == "/api/sing" -> {
                 val song = bodySong(s) ?: return bad()
                 Dispatcher.playNow(song)
-                ok("message", if (SmartTube.needsOverlayPermission(context))
+                ok("message", if (!Store.builtinPlayer && SmartTube.needsOverlayPermission(context))
                     "Đã gửi, nhưng TV chưa cấp quyền \"Hiển thị trên ứng dụng khác\" nên có thể không phát. Cấp quyền trên TV."
                 else "Đang phát: ${song.title}")
             }
 
             path == "/api/next" -> {
+                if (Store.builtinPlayer && PlayerHost.hasQueued()) {
+                    PlayerHost.skip()
+                    return ok("message", "Chuyển bài tiếp theo")
+                }
                 val song = Store.unsentPending().firstOrNull() ?: return ok("message", "Không còn bài chưa hát trong danh sách chờ")
                 Dispatcher.playNow(song)
                 ok("message", "Đang phát: ${song.title}")

@@ -29,6 +29,14 @@ object Store {
             prefs.edit().putBoolean("suffix", value).apply()
         }
 
+    /** true: phát bằng trình phát trong app; false: gửi sang SmartTube. */
+    var builtinPlayer: Boolean = false
+        set(value) {
+            field = value
+            prefs.edit().putBoolean("builtin", value).apply()
+            main.post { listeners.forEach { it() } }
+        }
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("karaoke", Context.MODE_PRIVATE)
         synchronized(this) {
@@ -39,6 +47,7 @@ object Store {
             load("searches")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it.isNotBlank() }?.let { searches.add(it) } }
         }
         addKaraokeSuffix = prefs.getBoolean("suffix", true)
+        builtinPlayer = prefs.getBoolean("builtin", false)
     }
 
     private fun load(key: String): JSONArray? = try {

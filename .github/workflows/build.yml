@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, trinh-phat-trong-app ]
   workflow_dispatch:
 
 permissions:
@@ -36,7 +36,19 @@ jobs:
           name: KaraokeTV-apk
           path: out/KaraokeTV.apk
 
+      - name: Publish test release (branch)
+        if: github.ref != 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: test-player
+          name: Karaoke TV (bản thử trình phát trong app)
+          body: "Bản thử từ nhánh ${{ github.ref_name }}, commit ${{ github.sha }}"
+          prerelease: true
+          make_latest: false
+          files: out/KaraokeTV.apk
+
       - name: Publish release "latest"
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest

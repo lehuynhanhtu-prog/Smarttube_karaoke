@@ -10,6 +10,7 @@ class KaraokeApp : Application() {
         super.onCreate()
         Store.init(this)
         Dispatcher.init(this)
+        PlayerHost.init(this)
         NewPipe.init(OkDownloader(), Localization("vi", "VN"), ContentCountry("VN"))
     }
 }
