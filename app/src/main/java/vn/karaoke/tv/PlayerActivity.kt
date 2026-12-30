@@ -34,6 +34,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var tvMsg: TextView
     private var loadedGen = -1
     private var retries = 0
+    private var lastUrl: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,7 +79,16 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                recover("Lỗi phát: ${error.errorCodeName}", player.currentPosition)
+                val http = generateSequence<Throwable>(error) { it.cause }
+                    .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+                val detail = buildString {
+                    append(error.errorCodeName)
+                    if (http != null) append(" HTTP ${http.responseCode}")
+                    (error.cause?.message)?.let { append(" – ").append(it.take(80)) }
+                    lastUrl?.let { u -> Regex("[?&]c=([A-Z_]+)").find(u)?.let { append(" • client ").append(it.groupValues[1]) } }
+                    append(" • ").append(player.currentPosition / 1000).append("s")
+                }
+                recover("Lỗi phát: $detail", player.currentPosition, http?.responseCode == 403)
             }
         })
 
@@ -121,13 +131,17 @@ class PlayerActivity : AppCompatActivity() {
                 val r = StreamResolver.resolve(song, preferMuxed = muxed)
                 main.post {
                     if (isDestroyed || gen != PlayerHost.generation) return@post
+                    lastUrl = r.video ?: r.muxed ?: r.hls
                     player.setMediaSource(buildSource(r))
                     player.prepare()
                     if (startMs > 3000) player.seekTo(startMs)
                     player.playWhenReady = true
                 }
             } catch (e: Exception) {
-                main.post { if (gen == PlayerHost.generation) recover(RemoteServer.friendlyError(e), startMs) }
+                main.post {
+                    if (gen == PlayerHost.generation)
+                        recover("Không lấy được luồng: ${e.javaClass.simpleName}: ${(e.message ?: "").take(100)}", startMs)
+                }
             }
         }
     }
@@ -136,10 +150,12 @@ class PlayerActivity : AppCompatActivity() {
      * Lỗi phát (thường do link hết hạn hoặc YouTube chặn giữa chừng): lấy link mới và phát tiếp tại vị trí cũ,
      * tối đa 2 lần. Vẫn lỗi thì chuyển bài này và các bài chờ sang SmartTube.
      */
-    private fun recover(reason: String, positionMs: Long) {
+    private fun recover(reason: String, positionMs: Long, forbidden: Boolean = false) {
         val song = PlayerHost.current ?: return
         val gen = PlayerHost.generation
-        if (retries < 2) {
+        PlayerHost.lastError = "${song.title}: $reason"
+        // 403 lặp lại nghĩa là YouTube chặn luồng này: thử đúng 1 lần với link mới rồi chuyển sang SmartTube
+        if (retries < (if (forbidden) 1 else 2)) {
             retries++
             tvMsg.text = "$reason\nĐang thử lại ($retries/2)…"
             StreamResolver.invalidate(song.id)

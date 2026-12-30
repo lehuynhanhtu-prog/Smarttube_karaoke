@@ -149,7 +149,7 @@ async function refreshState(){
     state = s;
     renderHist();
     $('#status').dataset.overlay = s.overlay ? '1' : '0';
-    $('#status').textContent = `Đã kết nối TV • Chờ trên TV: ${s.pending.length} bài` + (s.sending ? ` • Đang gửi ${s.sending}` : '') + (s.now ? ` • ▶ ${s.now}` : '') + (s.overlay ? '' : ' • ⚠ TV chưa cấp quyền hiển thị trên app khác');
+    $('#status').textContent = `Đã kết nối TV • Chờ trên TV: ${s.pending.length} bài` + (s.sending ? ` • Đang gửi ${s.sending}` : '') + (s.now ? ` • ▶ ${s.now}` : '') + (s.builtin && s.playerError ? ` • ⚠ ${s.playerError}` : '') + (s.overlay ? '' : ' • ⚠ TV chưa cấp quyền hiển thị trên app khác');
     if (tab !== 'search' && tab !== 'lib') render();
   } catch(e){ $('#status').textContent = 'Mất kết nối với TV'; }
 }

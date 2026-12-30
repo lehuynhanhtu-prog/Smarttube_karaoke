@@ -62,6 +62,7 @@ class RemoteServer(private val context: Context, port: Int) : NanoHTTPD(port) {
                     .put("searches", org.json.JSONArray(Store.searches()))
                     .put("overlay", Store.builtinPlayer || !SmartTube.needsOverlayPermission(context))
                     .put("builtin", Store.builtinPlayer)
+                    .put("playerError", PlayerHost.lastError ?: JSONObject.NULL)
                     .put("now", PlayerHost.current?.title ?: JSONObject.NULL)
                     .put("queue", org.json.JSONArray(PlayerHost.queued().map { it.title }))
                     .put("sending", Dispatcher.pendingCount())

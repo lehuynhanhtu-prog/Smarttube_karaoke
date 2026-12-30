@@ -21,6 +21,9 @@ object PlayerHost {
         private set
     private var activity: PlayerActivity? = null
 
+    /** Lỗi phát gần nhất (hiện trên trang điện thoại để biết vì sao không phát được). */
+    @Volatile var lastError: String? = null
+
     fun init(context: Context) { appContext = context.applicationContext }
 
     @Synchronized fun queued(): List<Song> = queue.toList()
