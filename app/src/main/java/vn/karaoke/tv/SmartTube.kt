@@ -126,6 +126,10 @@ object Dispatcher {
             songs.forEach { Store.addHistory(it); Store.markSent(it.id) }
             return
         }
+        enqueueSmartTube(songs)
+    }
+
+    private fun enqueueSmartTube(songs: List<Song>) {
         synchronized(queue) { songs.forEach { queue.addLast(Item(it, false)) } }
         handler.post { schedule() }
     }

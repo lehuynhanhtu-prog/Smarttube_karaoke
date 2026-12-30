@@ -33,6 +33,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var tvInfo: TextView
     private lateinit var tvMsg: TextView
     private var loadedGen = -1
+    private var retries = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,7 +64,11 @@ class PlayerActivity : AppCompatActivity() {
             tvInfo.visibility = if (v == View.VISIBLE) View.VISIBLE else View.GONE
         })
 
-        player = ExoPlayer.Builder(this).build()
+        // Bộ đệm vừa phải cho TV box: đủ để không giật khi mạng chập chờn
+        val load = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+            .setBufferDurationsMs(30_000, 90_000, 1_000, 3_000)
+            .build()
+        player = ExoPlayer.Builder(this).setLoadControl(load).build()
         view.player = player
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -73,7 +78,7 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                showError("Lỗi phát: ${error.errorCodeName}")
+                recover("Lỗi phát: ${error.errorCodeName}", player.currentPosition)
             }
         })
 
@@ -103,20 +108,51 @@ class PlayerActivity : AppCompatActivity() {
         }
         if (gen == loadedGen) return
         loadedGen = gen
+        retries = 0
         player.stop()
         tvMsg.text = "Đang tải: ${song.title}"
+        startLoad(song, gen, 0L)
+    }
+
+    private fun startLoad(song: Song, gen: Int, startMs: Long) {
+        val muxed = retries >= 2   // lần thử cuối: dùng luồng ghép sẵn
         io.execute {
             try {
-                val r = StreamResolver.resolve(song)
+                val r = StreamResolver.resolve(song, preferMuxed = muxed)
                 main.post {
                     if (isDestroyed || gen != PlayerHost.generation) return@post
                     player.setMediaSource(buildSource(r))
                     player.prepare()
+                    if (startMs > 3000) player.seekTo(startMs)
                     player.playWhenReady = true
                 }
             } catch (e: Exception) {
-                main.post { if (gen == PlayerHost.generation) showError(RemoteServer.friendlyError(e)) }
+                main.post { if (gen == PlayerHost.generation) recover(RemoteServer.friendlyError(e), startMs) }
             }
+        }
+    }
+
+    /**
+     * Lỗi phát (thường do link hết hạn hoặc YouTube chặn giữa chừng): lấy link mới và phát tiếp tại vị trí cũ,
+     * tối đa 2 lần. Vẫn lỗi thì chuyển bài này và các bài chờ sang SmartTube.
+     */
+    private fun recover(reason: String, positionMs: Long) {
+        val song = PlayerHost.current ?: return
+        val gen = PlayerHost.generation
+        if (retries < 2) {
+            retries++
+            tvMsg.text = "$reason\nĐang thử lại ($retries/2)…"
+            StreamResolver.invalidate(song.id)
+            player.stop()
+            startLoad(song, gen, positionMs)
+            return
+        }
+        val all = listOf(song) + PlayerHost.queued()
+        if (Dispatcher.fallbackToSmartTube(all)) {
+            PlayerHost.stopAll()
+            finish()
+        } else {
+            showError(reason)
         }
     }
 

@@ -23,7 +23,15 @@ object StreamResolver {
     private val io = Executors.newFixedThreadPool(2)
 
     /** Chạy đồng bộ: gọi từ luồng nền. */
-    fun resolve(song: Song): Resolved {
+    fun invalidate(id: String) { cache.remove(id) }
+
+    /** preferMuxed: lần thử lại sau lỗi, ưu tiên luồng ghép sẵn (chất lượng thấp hơn nhưng ít lỗi hơn). */
+    fun resolve(song: Song, preferMuxed: Boolean = false): Resolved {
+        val r = resolveFull(song)
+        return if (preferMuxed && (r.muxed != null || r.hls != null)) Resolved(null, null, r.muxed, r.hls) else r
+    }
+
+    private fun resolveFull(song: Song): Resolved {
         cache[song.id]?.let { if (System.currentTimeMillis() - it.at < TTL_MS) return it }
         val info = StreamInfo.getInfo(ServiceList.YouTube, song.url)
         val prog = DeliveryMethod.PROGRESSIVE_HTTP
